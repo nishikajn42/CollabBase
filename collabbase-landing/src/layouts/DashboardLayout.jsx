@@ -7,6 +7,7 @@ const DashboardLayout = ({ isDarkMode, onToggleTheme, activeTab, setActiveTab, c
   const { currentUser, signOut } = useAuth();
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [greeting, setGreeting] = useState('Good evening');
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     const hour = new Date().getHours();
@@ -15,6 +16,27 @@ const DashboardLayout = ({ isDarkMode, onToggleTheme, activeTab, setActiveTab, c
     else if (hour < 21) setGreeting('Good evening');
     else setGreeting('Good night');
   }, []);
+
+  // Poll unread message count for LinkedIn-style badge
+  useEffect(() => {
+    if (!currentUser?._id) return;
+
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch(`${import.meta.env.VITE_API_URL}/api/messages/unread-count/${currentUser._id}`);
+        if (res.ok) {
+          const data = await res.json();
+          setUnreadCount(data.count || 0);
+        }
+      } catch (e) {
+        // Ignore transient network errors
+      }
+    };
+
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 10000);
+    return () => clearInterval(interval);
+  }, [currentUser?._id, activeTab]);
 
   const fullName = currentUser?.fullName || currentUser?.name || 'User Name';
   const cleanName = fullName.replace(currentUser?.enrollmentNo || '', '').trim();
@@ -41,12 +63,21 @@ const DashboardLayout = ({ isDarkMode, onToggleTheme, activeTab, setActiveTab, c
               <button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
-                className={`flex flex-col items-center gap-1 rounded-xl px-4 py-1.5 text-xs font-semibold capitalize transition ${
+                className={`relative flex flex-col items-center gap-1 rounded-xl px-4 py-1.5 text-xs font-semibold capitalize transition ${
                   activeTab === tab ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800'
                 }`}
               >
                 {tab === 'home' && <Home size={18} />}
-                {tab === 'messages' && <MessageSquare size={18} />}
+                {tab === 'messages' && (
+                  <div className="relative">
+                    <MessageSquare size={18} />
+                    {unreadCount > 0 && (
+                      <span className="absolute -right-2.5 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white shadow-sm">
+                        {unreadCount > 9 ? '9+' : unreadCount}
+                      </span>
+                    )}
+                  </div>
+                )}
                 {tab === 'profile' && <UserIcon size={18} />}
                 <span className="hidden md:inline">{tab === 'home' ? 'Feed' : tab}</span>
               </button>

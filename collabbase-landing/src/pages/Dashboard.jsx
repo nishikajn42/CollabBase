@@ -5,7 +5,7 @@ import {
   Send, Plus, Sparkles, MessageCircle, CalendarClock,
   Youtube, Globe, Camera, Image as ImageIcon, Video,
   X, MessageSquareQuote, Search, BrainCircuit, AlertCircle, Cpu, ThumbsUp, MessageSquare, Share2, MoreVertical, Trash2, ArrowLeft, Info,
-  Loader2
+  Loader2, Check, CheckCheck
 } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -447,6 +447,7 @@ function Messages({ currentUser }) {
   }, [currentUser._id]);
 
   // 2. Fetch Chat History (Right Pane) when a conversation is clicked
+  // 2. Fetch Chat History (Right Pane) & mark incoming messages as seen
   useEffect(() => {
     if (activeChat) {
       fetch(`${import.meta.env.VITE_API_URL}/api/messages/${activeChat._id}`)
@@ -455,8 +456,14 @@ function Messages({ currentUser }) {
           if (!data.error) setMessages(data);
         })
         .catch(console.error);
+
+      fetch(`${import.meta.env.VITE_API_URL}/api/messages/mark-seen/${activeChat._id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: currentUser._id })
+      }).catch(console.error);
     }
-  }, [activeChat]);
+  }, [activeChat, currentUser._id]);
 
   // 3. Send a new message
   const handleSendMessage = async () => {
@@ -572,7 +579,18 @@ function Messages({ currentUser }) {
                 return (
                   <div key={i} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
                     <div className={`max-w-[70%] p-3 rounded-2xl text-sm ${isMe ? 'bg-purple-600 text-white rounded-br-none' : 'bg-white border border-slate-200 text-slate-800 dark:bg-slate-800 dark:border-slate-700 dark:text-white rounded-bl-none'}`}>
-                      {msg.text}
+                      <p>{msg.text}</p>
+                      {isMe && (
+                        <div className="mt-1 flex justify-end">
+                          {msg.status === 'seen' ? (
+                            <CheckCheck size={14} className="text-sky-300" title="Seen" />
+                          ) : msg.status === 'delivered' ? (
+                            <CheckCheck size={14} className="text-purple-200/80" title="Delivered" />
+                          ) : (
+                            <Check size={14} className="text-purple-200/80" title="Sent" />
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -724,7 +742,7 @@ function Profile({ currentUser, isOwnProfile = true, profileHandle = null }) {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${localStorage.getItem('token')}`
         },
-        body: JSON.stringify({ text: draft, imageBase64: postMedia })
+        body: JSON.stringify({ text: draft, imageBase64: postMedia, existingTags: draftTags })
       });
 
       const data = await response.json();
@@ -767,11 +785,11 @@ function Profile({ currentUser, isOwnProfile = true, profileHandle = null }) {
   };
 
   const handleManualTagAdd = (e) => {
-    if (e.key === 'Enter' && manualTag.trim()) {
+    if ((e.key === 'Enter' || e.key === ',') && manualTag.trim()) {
       e.preventDefault();
-      const cleanTag = manualTag.trim().replace(/^#/, '');
-      if (!draftTags.map(normalizeTag).includes(normalizeTag(cleanTag))) {
-        setDraftTags([...draftTags, cleanTag]);
+      const cleanTag = manualTag.trim().replace(/^#+/, '').replace(/[^a-zA-Z0-9]/g, '');
+      if (cleanTag && !draftTags.map(normalizeTag).includes(normalizeTag(cleanTag))) {
+        setDraftTags((prev) => [...prev, cleanTag]);
       }
       setManualTag('');
     }
@@ -1307,7 +1325,7 @@ function Home({ currentUser }) {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${localStorage.getItem('token')}`
         },
-        body: JSON.stringify({ text: draft, imageBase64: postMedia })
+        body: JSON.stringify({ text: draft, imageBase64: postMedia, existingTags: draftTags })
       });
 
       const data = await response.json();
@@ -1352,11 +1370,11 @@ function Home({ currentUser }) {
   };
 
   const handleManualTagAdd = (e) => {
-    if (e.key === 'Enter' && manualTag.trim()) {
+    if ((e.key === 'Enter' || e.key === ',') && manualTag.trim()) {
       e.preventDefault();
-      const cleanTag = manualTag.trim().replace(/^#/, '');
-      if (!draftTags.map(normalizeTag).includes(normalizeTag(cleanTag))) {
-        setDraftTags([...draftTags, cleanTag]);
+      const cleanTag = manualTag.trim().replace(/^#+/, '').replace(/[^a-zA-Z0-9]/g, '');
+      if (cleanTag && !draftTags.map(normalizeTag).includes(normalizeTag(cleanTag))) {
+        setDraftTags((prev) => [...prev, cleanTag]);
       }
       setManualTag('');
     }
