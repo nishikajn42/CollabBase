@@ -6,18 +6,26 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 router.post('/analyze-media', async (req, res) => {
   try {
-    const { text, imageBase64 } = req.body;
+    const { text, imageBase64, existingTags = [] } = req.body;
 
     if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({ error: 'GEMINI_API_KEY is not configured.' });
     }
 
-    const prompt = `Analyze the provided image and text. Generate exactly 5 highly relevant tech or hackathon related hashtags based on the content. Do not include generic words like 'love', 'want', 'team'. Focus on technologies, domains (e.g., Cybersecurity, Web3, AI), and core themes. Return ONLY a comma-separated list of tags without the '#' symbol. Text provided by user: "${text || ''}"`;
+    const excludeNote =
+      Array.isArray(existingTags) && existingTags.length > 0
+        ? ` Do NOT repeat any of these already-added tags: ${existingTags.join(', ')}.`
+        : '';
+
+    const prompt = `Analyze the provided image and text. Generate exactly 5 highly relevant tech or hackathon related hashtags based on the content. Do not include generic words like 'love', 'want', 'team'. Focus on technologies, domains (e.g., Cybersecurity, Web3, AI), and core themes.${excludeNote} Return ONLY a comma-separated list of tags without the '#' symbol. Text provided by user: "${text || ''}"`;
 
     const contents = [prompt];
 
     if (imageBase64) {
-      const mimeType = imageBase64.substring(imageBase64.indexOf(':') + 1, imageBase64.indexOf(';'));
+      const mimeType = imageBase64.substring(
+        imageBase64.indexOf(':') + 1,
+        imageBase64.indexOf(';')
+      );
       const base64Data = imageBase64.split(',')[1];
       contents.push({
         inlineData: {

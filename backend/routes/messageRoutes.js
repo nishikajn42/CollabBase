@@ -116,10 +116,49 @@ router.get('/conversations/:userId', async (req, res) => {
   } catch (error) { res.status(500).json({ error: "Failed to fetch conversations" }); }
 });
 
+// Get total unread message count for LinkedIn-style navbar badge
+router.get('/unread-count/:userId', async (req, res) => {
+  try {
+    const conversations = await Conversation.find({ participants: req.params.userId }).select('_id');
+    const convIds = conversations.map((c) => c._id);
+
+    const count = await Message.countDocuments({
+      conversationId: { $in: convIds },
+      sender: { $ne: req.params.userId },
+      status: { $ne: 'seen' },
+    });
+
+    res.json({ count });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to count unread messages' });
+  }
+});
+
+
+// Mark all incoming messages in a conversation as seen (turns sender ticks blue ✓✓)
+router.put('/mark-seen/:conversationId', async (req, res) => {
+  try {
+    const { userId } = req.body;
+    await Message.updateMany(
+      {
+        conversationId: req.params.conversationId,
+        sender: { $ne: userId },
+        status: { $ne: 'seen' },
+      },
+      { $set: { status: 'seen', isRead: true } }
+    );
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to mark messages as seen' });
+  }
+});
+
+// Keep dynamic /:conversationId at the very bottom!
 router.get('/:conversationId', async (req, res) => {
   try {
     const messages = await Message.find({ conversationId: req.params.conversationId }).populate('sender', 'fullName handle profilePicture').sort({ createdAt: 1 });
     res.json(messages);
   } catch (error) { res.status(500).json({ error: "Failed to fetch messages" }); }
 });
+
 module.exports = router;
