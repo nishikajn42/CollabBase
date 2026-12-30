@@ -28,7 +28,7 @@ app.use(express.urlencoded({ limit: '50mb', extended: true }));
 // 3. Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/github', require('./routes/github'));
-app.use('/api/posts', require('./routes/posts')); // YAHAN NAYA POST ROUTE ADD KIYA
+app.use('/api/posts', require('./routes/posts')); 
 app.use('/api', require('./routes/aiRoutes')); // AI tag wale route ke liye
 app.use('/api/messages', require('./routes/messageRoutes')); // msgs ke liye
 

@@ -33,16 +33,19 @@ router.get('/search', async (req, res) => {
 });
 
 router.post('/google-login', async (req, res) => {
-  const { accessToken } = req.body; 
+  const { accessToken } = req.body;
   if (!accessToken) return res.status(400).json({ error: 'Google token required' });
+
   try {
     const googleResponse = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     const identity = await googleResponse.json();
-    if (!identity.email_verified || (!identity.email.endsWith('@mitsgwl.ac.in') && !identity.email.endsWith('@mitsgwalior.in'))) {
+
+    if (!identity.email || !identity.email_verified || (!identity.email.endsWith('@mitsgwl.ac.in') && !identity.email.endsWith('@mitsgwalior.in'))) {
       return res.status(403).json({ error: "Access restricted to campus students." });
     }
+
     let user = await User.findOne({ email: identity.email });
     if (!user) {
       user = new User({
@@ -50,14 +53,20 @@ router.post('/google-login', async (req, res) => {
         email: identity.email,
         fullName: identity.name,
         profilePicture: identity.picture,
-        handle: identity.email.split('@')[0] 
+        handle: identity.email.split('@')[0]
       });
       await user.save();
     }
+
+    if (!process.env.JWT_SECRET) {
+      throw new Error("JWT_SECRET is missing in environment variables");
+    }
+
     const token = jwt.sign({ sub: user._id.toString() }, process.env.JWT_SECRET, { expiresIn: '7d' });
     res.status(200).json({ message: "Login successful", user, token });
   } catch (error) {
-    res.status(500).json({ error: "Server error during login" });
+    console.error("Google Login Error:", error);
+    res.status(500).json({ error: error.message || "Server error during login" });
   }
 });
 
